@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>🐷 O Porquinho</title>
+
+<style>
+*{box-sizing:border-box;font-family:Arial,Helvetica,sans-serif}
+body{
+    margin:0;
+    background:radial-gradient(circle,#1a1a1a,#000);
+    color:#fff;
+    height:100vh;
+    overflow:hidden;
+}
+
+/* CUTSCENE INICIAL */
+.cutscene{
+    position:fixed;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    background:#000;
+    z-index:20;
+}
+.pigIntro{
+    font-size:90px;
+    animation:walk 2s infinite alternate;
+}
+@keyframes walk{
+    from{transform:translateX(-40px)}
+    to{transform:translateX(40px)}
+}
+.cutscene button{
+    margin-top:20px;
+    padding:14px 30px;
+    font-size:18px;
+    font-weight:bold;
+    border:none;
+    border-radius:12px;
+    background:linear-gradient(#ffcc00,#cc9900);
+    cursor:pointer;
+}
+
+/* JOGO */
+.casino{
+    display:none;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+}
+.game{
+    background:#111;
+    border-radius:20px;
+    padding:20px;
+    width:560px;
+    box-shadow:0 0 30px gold;
+}
+.top{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+.balance{
+    color:#0f0;
+    font-size:20px;
+    font-weight:bold;
+}
+#pigMood{
+    font-size:50px;
+    text-align:center;
+    margin:10px 0;
+}
+.grid{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:8px;
+}
+.slot{
+    background:#000;
+    height:80px;
+    font-size:40px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    border-radius:10px;
+    border:2px solid #333;
+}
+.spin{
+    animation:spin 0.15s linear infinite;
+}
+@keyframes spin{
+    0%{transform:translateY(-5px)}
+    50%{transform:translateY(5px)}
+    100%{transform:translateY(-5px)}
+}
+.win{
+    border-color:gold;
+    box-shadow:0 0 15px gold;
+}
+
+.controls{
+    margin-top:15px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+.controls button{
+    margin:3px;
+    padding:8px 12px;
+    font-weight:bold;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    background:linear-gradient(#ffcc00,#cc9900);
+}
+
+.lever{
+    width:30px;
+    height:120px;
+    border:4px solid #666;
+    border-radius:20px;
+    position:relative;
+    cursor:pointer;
+    background:#222;
+}
+.ball{
+    width:28px;
+    height:28px;
+    background:red;
+    border-radius:50%;
+    position:absolute;
+    top:0;
+    left:-2px;
+    transition:0.3s;
+}
+.lever.pull .ball{
+    top:85px;
+}
+
+.msg{
+    text-align:center;
+    margin-top:10px;
+}
+
+/* CUTSCENE VITÓRIA */
+.winScene{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.85);
+    display:none;
+    justify-content:center;
+    align-items:center;
+    z-index:30;
+}
+.winBox{
+    background:#111;
+    padding:30px;
+    border-radius:20px;
+    text-align:center;
+    box-shadow:0 0 30px gold;
+}
+.pigWin{
+    font-size:90px;
+    animation:celebrate 0.6s infinite alternate;
+}
+@keyframes celebrate{
+    from{transform:rotate(-10deg)}
+    to{transform:rotate(10deg) scale(1.15)}
+}
+</style>
+</head>
+
+<body>
+
+<!-- CUTSCENE INICIAL -->
+<div class="cutscene" id="cutscene">
+    <div class="pigIntro">🐷</div>
+    <h1>O Porquinho</h1>
+    <p>O cassino mais perigoso da internet…</p>
+    <button onclick="startGame()">ENTRAR 🎰</button>
+</div>
+
+<!-- JOGO -->
+<div class="casino" id="casino">
+<div class="game">
+
+<div class="top">
+    <h2>🐷 O Porquinho</h2>
+    <div class="balance">Saldo: R$ <span id="saldo">1000</span></div>
+</div>
+
+<div id="pigMood">🐷</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="controls">
+    <div>
+        Aposta: R$ <span id="betValue">50</span><br>
+        <button onclick="setBet(50)">50</button>
+        <button onclick="setBet(100)">100</button>
+        <button onclick="setBet(250)">250</button>
+        <button onclick="setAllIn()">ALL IN</button>
+        <button onclick="maxBet()">MAX BET</button>
+    </div>
+
+    <div class="lever" onclick="spinLever()">
+        <div class="ball"></div>
+    </div>
+</div>
+
+<div class="msg" id="msg"></div>
+
+</div>
+</div>
+
+<!-- CUTSCENE VITÓRIA -->
+<div class="winScene" id="winScene">
+    <div class="winBox">
+        <div class="pigWin">🤑🐷</div>
+        <h1>GRANDE VITÓRIA!</h1>
+        <p id="winText"></p>
+        <button onclick="closeWinScene()">CONTINUAR</button>
+    </div>
+</div>
+
+<script>
+/* CUTSCENE */
+function startGame(){
+    document.getElementById("cutscene").style.display="none";
+    document.getElementById("casino").style.display="flex";
+}
+
+/* JOGO */
+let saldo = 1000;
+let bet = 50;
+const RTP = 0.94;
+const symbols = ["🍒","🍋","🍇","🔔","💎","7️⃣","🐷"];
+const grid = document.getElementById("grid");
+
+for(let i=0;i<15;i++){
+    const d=document.createElement("div");
+    d.className="slot";
+    grid.appendChild(d);
+}
+
+const lines = [
+    [0,1,2,3,4],
+    [10,11,12,13,14],
+    [0,6,12,8,4],
+    [10,6,2,8,14],
+    [5,6,7,8,9]
+];
+
+function setBet(v){
+    bet = Math.min(v, saldo);
+    updateBet();
+    pigReact("confiante");
+}
+function setAllIn(){
+    bet = saldo;
+    updateBet();
+    pigReact("insano");
+}
+function maxBet(){
+    bet = Math.min(500, saldo);
+    updateBet();
+    pigReact("ganancioso");
+}
+function updateBet(){
+    document.getElementById("betValue").innerText = bet;
+}
+
+function spinLever(){
+    const lever=document.querySelector(".lever");
+    lever.classList.add("pull");
+    setTimeout(()=>{
+        lever.classList.remove("pull");
+        spin();
+    },300);
+}
+
+function randomSymbol(){
+    return Math.random()<RTP
+        ? symbols[Math.floor(Math.random()*symbols.length)]
+        : symbols[Math.floor(Math.random()*(symbols.length-1))];
+}
+
+function spin(){
+    if(bet>saldo){
+        msg.innerText="Saldo insuficiente!";
+        return;
+    }
+    saldo-=bet;
+    update();
+
+    const slots=[...document.querySelectorAll(".slot")];
+    slots.forEach(s=>{
+        s.classList.add("spin");
+        s.classList.remove("win");
+    });
+
+    setTimeout(()=>{
+        slots.forEach(s=>{
+            s.classList.remove("spin");
+            s.innerText=randomSymbol();
+        });
+        checkWin();
+    },600);
+}
+
+function checkWin(){
+    let win=0;
+    const slots=[...document.querySelectorAll(".slot")];
+
+    lines.forEach(l=>{
+        const v=l.map(i=>slots[i].innerText);
+        if(v.every(x=>x===v[0])){
+            l.forEach(i=>slots[i].classList.add("win"));
+            win+=bet*(v[0]==="🐷"?10:5);
+        }
+    });
+
+    if(win>0){
+        saldo+=win;
+        pigReact("win");
+        setTimeout(()=>showWinScene(win),300);
+        msg.innerText=`🔥 GANHOU R$ ${win}!`;
+    }else{
+        pigReact("lose");
+        msg.innerText="❌ Nada dessa vez...";
+    }
+    update();
+}
+
+function update(){
+    document.getElementById("saldo").innerText=saldo.toFixed(2);
+}
+
+function pigReact(m){
+    const moods={
+        confiante:"😏🐷",
+        ganancioso:"😈🐷",
+        insano:"🤪🐷",
+        win:"🤑🐷",
+        lose:"💀🐷"
+    };
+    document.getElementById("pigMood").innerText=moods[m]||"🐷";
+}
+
+/* CUTSCENE VITÓRIA */
+function showWinScene(v){
+    document.getElementById("winText").innerText=`Você ganhou R$ ${v.toFixed(2)}! 💰`;
+    document.getElementById("winScene").style.display="flex";
+}
+function closeWinScene(){
+    document.getElementById("winScene").style.display="none";
+}
+</script>
+
+</body>
+</html>
